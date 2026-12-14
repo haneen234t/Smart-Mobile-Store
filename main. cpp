@@ -1,231 +1,500 @@
 #include <iostream>
 #include <string>
 #include <vector>
-
+#include <fstream>
+#include <sstream>
+#include <iomanip>
+#include <limits>
+#include <algorithm>
+#include <cctype>
 using namespace std;
-
+int readInt(const string& message) {
+    int value;
+    while (true) {
+        cout << message;
+        if (cin >> value) {
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            return value;
+        }
+        cout << "Invalid input. Please enter a whole number.\n";
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    }
+}
+double readDouble(const string& message) {
+    double value;
+    while (true) {
+        cout << message;
+        if (cin >> value) {
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            return value;
+        }
+        cout << "Invalid input. Please enter a number.\n";
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    }
+}
+string readLine(const string& message) {
+    string value;
+    cout << message;
+    getline(cin, value);
+    return value;
+}
+string toLowerCase(string value) {
+    transform(value.begin(), value.end(), value.begin(), [](unsigned char c) { return static_cast<char>(tolower(c)); });
+    return value;
+}
+bool containsSeparator(const string& value) {
+    return value.find('|') != string::npos;
+}
 class SmartPhone {
 private:
     int id;
     string name;
     double price;
     int quantity;
+protected:
+    // Protected data can be accessed inside SmartPhone and its derived classes.
     string os;
-
 public:
-    SmartPhone(int phoneId, string phoneName, double phonePrice,
-               int phoneQuantity, string phoneOS) {
-        id = phoneId;
-        name = phoneName;
-        price = phonePrice;
-        quantity = phoneQuantity;
-        os = phoneOS;
-    }
-
+    SmartPhone(int phoneId, const string& phoneName, double phonePrice, int phoneQuantity, const string& phoneOS)
+        : id(phoneId), name(phoneName), price(phonePrice), quantity(phoneQuantity), os(phoneOS) {}
     virtual ~SmartPhone() {}
-
-    int getId() { return id; }
-    string getName() { return name; }
-    double getPrice() { return price; }
-    int getQuantity() { return quantity; }
-    string getOS() { return os; }
-
+    int getId() const { return id; }
+    string getName() const { return name; }
+    double getPrice() const { return price; }
+    int getQuantity() const { return quantity; }
+    string getOS() const { return os; }
+    void setName(const string& newName) { name = newName; }
+    void setPrice(double newPrice) { price = newPrice; }
+    void setQuantity(int newQuantity) { quantity = newQuantity; }
+    void setOS(const string& newOS) { os = newOS; }
     void buyOne() {
         if (quantity > 0) {
             quantity--;
         }
     }
-
-    virtual void printDetails() {
+    virtual string getType() const {
+        return "STANDARD";
+    }
+    virtual string getExtraFeature() const {
+        return "";
+    }
+    virtual void setExtraFeature(const string&) {
+    }
+    virtual void printDetails() const {
         cout << "ID: " << id
              << " | Name: " << name
-             << " | Price: $" << price
-             << " | Qty: " << quantity << " available"
-             << " | OS: " << os << endl;
+             << " | Price: " << fixed << setprecision(0) << price << " IQD"
+             << " | Qty: " << quantity
+             << " | OS: " << os
+             << " | Type: " << getType() << '\n';
     }
 };
-
 class PremiumPhone : public SmartPhone {
 private:
     string extraFeature;
-
 public:
-    PremiumPhone(int phoneId, string phoneName, double phonePrice,
-                 int phoneQuantity, string phoneOS, string extra)
-        : SmartPhone(phoneId, phoneName, phonePrice,
-                     phoneQuantity, phoneOS) {
-        extraFeature = extra;
+    PremiumPhone(int phoneId, const string& phoneName, double phonePrice,
+                 int phoneQuantity, const string& phoneOS,
+                 const string& extra)
+        : SmartPhone(phoneId, phoneName, phonePrice, phoneQuantity, phoneOS),
+          extraFeature(extra) {}
+    string getType() const override {
+        return "PREMIUM";
     }
-
-    void printDetails() override {
-        SmartPhone::printDetails();
-        cout << "   -> Extra Feature: "
-             << extraFeature << endl;
+    string getExtraFeature() const override {
+        return extraFeature;
+    }
+    void setExtraFeature(const string& newFeature) override {
+        extraFeature = newFeature;
+    }
+    void printDetails() const override {
+        cout << "ID: " << getId()
+             << " | Name: " << getName()
+             << " | Price: " << fixed << setprecision(0) << getPrice() << " IQD"
+             << " | Qty: " << getQuantity()
+             << " | OS: " << os
+             << " | Type: " << getType() << '\n';
+        cout << "   Extra Feature: " << extraFeature << '\n';
     }
 };
-
+struct Sale {
+    int phoneId;
+    string phoneName;
+    double price;
+};
 class MobileStore {
 private:
     vector<SmartPhone*> inventory;
-
-public:
-    void addPhone(int id, string name, double price,
-                  int qty, string os) {
-        inventory.push_back(
-            new SmartPhone(id, name, price, qty, os)
-        );
-    }
-
-    void addPhone(int id, string name, double price,
-                  int qty, string os, string extra) {
-        inventory.push_back(
-            new PremiumPhone(id, name, price, qty, os, extra)
-        );
-    }
-
-    void showInventory() {
-        if (inventory.empty()) {
-            cout << "The store is empty. Admin needs to add phones first!"
-                 << endl;
-            return;
-        }
-
-        for (int i = 0; i < inventory.size(); i++) {
-            inventory[i]->printDetails();
-        }
-    }
-
-    void sellPhone(int searchId) {
-        for (int i = 0; i < inventory.size(); i++) {
+    vector<Sale> sales;
+    SmartPhone* findById(int searchId) const {
+        for (size_t i = 0; i < inventory.size(); i++) {
             if (inventory[i]->getId() == searchId) {
-                if (inventory[i]->getQuantity() > 0) {
-                    inventory[i]->buyOne();
-
-                    cout << "\n[SUCCESS] You bought "
-                         << inventory[i]->getName()
-                         << " successfully!\n";
-                    return;
-                }
-                else {
-                    cout << "\n[SORRY] This phone is out of stock!\n";
-                    return;
-                }
+                return inventory[i];
             }
         }
-
-        cout << "\n[ERROR] Phone ID not found in the store!\n";
+        return nullptr;
     }
-
+    void saveInventory() const {
+        ofstream file("phones.txt");
+        if (!file) {
+            cout << "Error: Could not save phones.txt\n";
+            return;
+        }
+        for (size_t i = 0; i < inventory.size(); i++) {
+            SmartPhone* phone = inventory[i];
+            file << phone->getType() << '|'
+                 << phone->getId() << '|'
+                 << phone->getName() << '|'
+                 << setprecision(15) << phone->getPrice() << '|'
+                 << phone->getQuantity() << '|'
+                 << phone->getOS() << '|'
+                 << phone->getExtraFeature() << '\n';
+        }
+    }
+    void saveSales() const {
+        ofstream file("sales.txt");
+        if (!file) {
+            cout << "Error: Could not save sales.txt\n";
+            return;
+        }
+        for (size_t i = 0; i < sales.size(); i++) {
+            file << sales[i].phoneId << '|'
+                 << sales[i].phoneName << '|'
+                 << setprecision(15) << sales[i].price << '\n';
+        }
+    }
+    void loadInventory() {
+        ifstream file("phones.txt");
+        if (!file) {
+            return;
+        }
+        string line;
+        while (getline(file, line)) {
+            stringstream data(line);
+            string type, idText, name, priceText, quantityText, os, extra;
+            if (!getline(data, type, '|') ||
+                !getline(data, idText, '|') ||
+                !getline(data, name, '|') ||
+                !getline(data, priceText, '|') ||
+                !getline(data, quantityText, '|') ||
+                !getline(data, os, '|')) {
+                continue;
+            }
+            getline(data, extra);
+            try {
+                int phoneId = stoi(idText);
+                double phonePrice = stod(priceText);
+                int phoneQuantity = stoi(quantityText);
+                if (phoneId <= 0 || phonePrice < 0 || phoneQuantity < 0) {
+                    continue;
+                }
+                if (type == "PREMIUM") {
+                    inventory.push_back(new PremiumPhone(
+                        phoneId, name, phonePrice, phoneQuantity, os, extra));
+                } else if (type == "STANDARD") {
+                    inventory.push_back(new SmartPhone(
+                        phoneId, name, phonePrice, phoneQuantity, os));
+                }
+            } catch (...) {
+                cout << "Warning: One invalid phone record was skipped.\n";
+            }
+        }
+    }
+    void loadSales() {
+        ifstream file("sales.txt");
+        if (!file) {
+            return;
+        }
+        string line;
+        while (getline(file, line)) {
+            stringstream data(line);
+            string idText, name, priceText;
+            if (!getline(data, idText, '|') ||
+                !getline(data, name, '|') ||
+                !getline(data, priceText)) {
+                continue;
+            }
+            try {
+                Sale sale;
+                sale.phoneId = stoi(idText);
+                sale.phoneName = name;
+                sale.price = stod(priceText);
+                if (sale.price >= 0) {
+                    sales.push_back(sale);
+                }
+            } catch (...) {
+                cout << "Warning: One invalid sales record was skipped.\n";
+            }
+        }
+    }
+public:
+    MobileStore() {
+        loadInventory();
+        loadSales();
+    }
     ~MobileStore() {
-        for (int i = 0; i < inventory.size(); i++) {
+        for (size_t i = 0; i < inventory.size(); i++) {
             delete inventory[i];
         }
     }
+    bool phoneIdExists(int id) const {
+        return findById(id) != nullptr;
+    }
+    void addPhone(int id, const string& name, double price,
+                  int quantity, const string& os) {
+        inventory.push_back(new SmartPhone(id, name, price, quantity, os));
+        saveInventory();
+    }
+    void addPhone(int id, const string& name, double price,
+                  int quantity, const string& os, const string& extra) {
+        inventory.push_back(
+            new PremiumPhone(id, name, price, quantity, os, extra));
+        saveInventory();
+    }
+    void showInventory() const {
+        if (inventory.empty()) {
+            cout << "The store is empty.\n";
+            return;
+        }
+        cout << "\n========== PHONE INVENTORY ==========\n";
+        for (size_t i = 0; i < inventory.size(); i++) {
+            inventory[i]->printDetails();
+        }
+    }
+    void searchPhone() const {
+        if (inventory.empty()) {
+            cout << "The store is empty.\n";
+            return;
+        }
+        cout << "1. Search by ID\n";
+        cout << "2. Search by name\n";
+        int choice = readInt("Choose search type: ");
+        bool found = false;
+        if (choice == 1) {
+            int id = readInt("Enter phone ID: ");
+            SmartPhone* phone = findById(id);
+            if (phone != nullptr) {
+                phone->printDetails();
+                found = true;
+            }
+        } else if (choice == 2) {
+            string name = toLowerCase(readLine("Enter phone name: "));
+            for (size_t i = 0; i < inventory.size(); i++) {
+                if (toLowerCase(inventory[i]->getName()).find(name)
+                    != string::npos) {
+                    inventory[i]->printDetails();
+                    found = true;
+                }
+            }
+        } else {
+            cout << "Invalid search choice.\n";
+            return;
+        }
+        if (!found) {
+            cout << "No matching phone was found.\n";
+        }
+    }
+    void updatePhone() {
+        int id = readInt("Enter the ID of the phone to update: ");
+        SmartPhone* phone = findById(id);
+        if (phone == nullptr) {
+            cout << "Phone ID not found.\n";
+            return;
+        }
+        cout << "Enter the new information:\n";
+        string name = readLine("New name: ");
+        double price = readDouble("New price (IQD): ");
+        int quantity = readInt("New quantity: ");
+        string os = readLine("New operating system: ");
+        string extra;
+        if (phone->getType() == "PREMIUM") {
+            extra = readLine("New extra feature: ");
+        }
+        if (name.empty() || price < 0 || quantity < 0 ||
+            containsSeparator(name) || containsSeparator(os) ||
+            containsSeparator(extra)) {
+            cout << "Invalid data. Update cancelled.\n";
+            return;
+        }
+        phone->setName(name);
+        phone->setPrice(price);
+        phone->setQuantity(quantity);
+        phone->setOS(os);
+        if (phone->getType() == "PREMIUM") {
+            phone->setExtraFeature(extra);
+        }
+        saveInventory();
+        cout << "Phone information updated successfully.\n";
+    }
+    void deletePhone() {
+        int id = readInt("Enter the ID of the phone to delete: ");
+        for (size_t i = 0; i < inventory.size(); i++) {
+            if (inventory[i]->getId() == id) {
+                string answer = readLine(
+                    "Are you sure you want to delete this phone? (yes/no): ");
+                if (toLowerCase(answer) != "yes") {
+                    cout << "Delete cancelled.\n";
+                    return;
+                }
+                delete inventory[i];
+                inventory.erase(inventory.begin() + i);
+                saveInventory();
+                cout << "Phone deleted successfully.\n";
+                return;
+            }
+        }
+        cout << "Phone ID not found.\n";
+    }
+    void sellPhone() {
+        int id = readInt("Enter the ID of the phone you want to buy: ");
+        SmartPhone* phone = findById(id);
+        if (phone == nullptr) {
+            cout << "Phone ID not found.\n";
+            return;
+        }
+        if (phone->getQuantity() <= 0) {
+            cout << "Sorry, this phone is out of stock.\n";
+            return;
+        }
+        phone->buyOne();
+        Sale sale;
+        sale.phoneId = phone->getId();
+        sale.phoneName = phone->getName();
+        sale.price = phone->getPrice();
+        sales.push_back(sale);
+        saveInventory();
+        saveSales();
+        cout << "\n========== SALES INVOICE ==========\n";
+        cout << "Phone ID   : " << sale.phoneId << '\n';
+        cout << "Phone Name : " << sale.phoneName << '\n';
+        cout << "Price      : " << fixed << setprecision(0)
+             << sale.price << " IQD\n";
+        cout << "Quantity   : 1\n";
+        cout << "Total      : " << sale.price << " IQD\n";
+        cout << "===================================\n";
+        cout << "Thank you for shopping with us!\n";
+    }
+    void showSalesReport() const {
+        double totalRevenue = 0;
+        for (size_t i = 0; i < sales.size(); i++) {
+            totalRevenue += sales[i].price;
+        }
+        cout << "\n========== SALES REPORT ==========\n";
+        cout << "Number of sold phones: " << sales.size() << '\n';
+        cout << "Total sales: " << fixed << setprecision(0)
+             << totalRevenue << " IQD\n";
+        if (sales.empty()) {
+            cout << "No sales recorded yet.\n";
+        } else {
+            cout << "\nSales details:\n";
+            for (size_t i = 0; i < sales.size(); i++) {
+                cout << i + 1 << ". ID: " << sales[i].phoneId
+                     << " | " << sales[i].phoneName
+                     << " | " << fixed << setprecision(0)
+                     << sales[i].price << " IQD\n";
+            }
+        }
+        cout << "==================================\n";
+    }
 };
-
+void adminMenu(MobileStore& shop) {
+    int choice;
+    do {
+        cout << "\n========== ADMIN PANEL ==========\n";
+        cout << "1. Add New Phone\n";
+        cout << "2. Display All Phones\n";
+        cout << "3. Search Phone\n";
+        cout << "4. Update Phone\n";
+        cout << "5. Delete Phone\n";
+        cout << "6. View Sales Report\n";
+        cout << "7. Back to Main Menu\n";
+        choice = readInt("Enter your choice: ");
+        if (choice == 1) {
+            int type = readInt("Phone type (1. Standard, 2. Premium): ");
+            int id = readInt("Phone ID: ");
+            if (id <= 0 || shop.phoneIdExists(id)) {
+                cout << "Invalid or already used phone ID.\n";
+                continue;
+            }
+            string name = readLine("Phone name: ");
+            double price = readDouble("Price in IQD: ");
+            int quantity = readInt("Quantity: ");
+            string os = readLine("Operating system: ");
+            if (name.empty() || price < 0 || quantity < 0 ||
+                containsSeparator(name) || containsSeparator(os)) {
+                cout << "Invalid phone information. Phone not added.\n";
+                continue;
+            }
+            if (type == 2) {
+                string extra = readLine("Extra feature: ");
+                if (containsSeparator(extra)) {
+                    cout << "The character | is not allowed.\n";
+                    continue;
+                }
+                shop.addPhone(id, name, price, quantity, os, extra);
+            } else if (type == 1) {
+                shop.addPhone(id, name, price, quantity, os);
+            } else {
+                cout << "Invalid phone type. Phone not added.\n";
+                continue;
+            }
+            cout << "Phone added successfully.\n";
+        } else if (choice == 2) {
+            shop.showInventory();
+        } else if (choice == 3) {
+            shop.searchPhone();
+        } else if (choice == 4) {
+            shop.updatePhone();
+        } else if (choice == 5) {
+            shop.deletePhone();
+        } else if (choice == 6) {
+            shop.showSalesReport();
+        } else if (choice != 7) {
+            cout << "Invalid choice. Please try again.\n";
+        }
+    } while (choice != 7);
+}
+void customerMenu(MobileStore& shop) {
+    int choice;
+    do {
+        cout << "\n========== CUSTOMER PORTAL ==========\n";
+        cout << "1. Display All Phones\n";
+        cout << "2. Search Phone\n";
+        cout << "3. Buy Phone\n";
+        cout << "4. Back to Main Menu\n";
+        choice = readInt("Enter your choice: ");
+        if (choice == 1) {
+            shop.showInventory();
+        } else if (choice == 2) {
+            shop.searchPhone();
+        } else if (choice == 3) {
+            shop.sellPhone();
+        } else if (choice != 4) {
+            cout << "Invalid choice. Please try again.\n";
+        }
+    } while (choice != 4);
+}
 int main() {
     MobileStore shop;
     int roleChoice;
-
+    cout << "Smart Mobile Store System\n";
+    cout << "Phone data is loaded from phones.txt when available.\n";
     do {
-        cout << "\n=========================================\n";
-        cout << "       MAIN SYSTEM MENU (CHOOSE ROLE)    \n";
-        cout << "=========================================\n";
-        cout << "1. Login as ADMIN (Add Phones)\n";
-        cout << "2. Login as CUSTOMER (Browse & Buy)\n";
-        cout << "3. Close Application\n";
-        cout << "Enter your role (1-3): ";
-
-        cin >> roleChoice;
-
+        cout << "\n========== MAIN MENU ==========\n";
+        cout << "1. Admin\n";
+        cout << "2. Customer\n";
+        cout << "3. Exit\n";
+        roleChoice = readInt("Choose your role: ");
         if (roleChoice == 1) {
-            int adminChoice;
-
-            do {
-                cout << "\n--- ADMIN PANEL ---\n";
-                cout << "1. Add New Phone to Store\n";
-                cout << "2. Back to Main Menu\n";
-                cout << "Enter choice: ";
-
-                cin >> adminChoice;
-
-                if (adminChoice == 1) {
-                    int id, qty, type;
-                    string name, os;
-                    double price;
-
-                    cout << "Select Phone Type (1. Standard, 2. Premium): ";
-                    cin >> type;
-
-                    cout << "Enter custom Phone ID: ";
-                    cin >> id;
-
-                    cin.ignore();
-
-                    cout << "Enter Phone Name: ";
-                    getline(cin, name);
-
-                    cout << "Enter Price: $";
-                    cin >> price;
-
-                    cout << "Enter Quantity: ";
-                    cin >> qty;
-
-                    cin.ignore();
-
-                    cout << "Enter Operating System (OS): ";
-                    getline(cin, os);
-
-                    if (type == 2) {
-                        string extra;
-
-                        cout << "Enter Extra Feature details: ";
-                        getline(cin, extra);
-
-                        shop.addPhone(id, name, price, qty, os, extra);
-                    }
-                    else {
-                        shop.addPhone(id, name, price, qty, os);
-                    }
-
-                    cout << "\n[SYSTEM] Phone added successfully by Admin!\n";
-                }
-
-            } while (adminChoice != 2);
+            adminMenu(shop);
+        } else if (roleChoice == 2) {
+            customerMenu(shop);
+        } else if (roleChoice != 3) {
+            cout << "Invalid choice. Please try again.\n";
         }
-
-        else if (roleChoice == 2) {
-            int customerChoice;
-
-            do {
-                cout << "\n--- CUSTOMER PORTAL ---\n";
-                cout << "1. Display All Available Phones & Prices\n";
-                cout << "2. Buy a Phone (Enter ID)\n";
-                cout << "3. Back to Main Menu\n";
-                cout << "Enter choice (1-3): ";
-
-                cin >> customerChoice;
-
-                if (customerChoice == 1) {
-                    cout << "\n--- Current Store Inventory ---\n";
-                    shop.showInventory();
-                    cout << "-------------------------------\n";
-                }
-                else if (customerChoice == 2) {
-                    int targetId;
-
-                    cout << "Enter the ID of the phone you want to buy: ";
-                    cin >> targetId;
-
-                    shop.sellPhone(targetId);
-                }
-
-            } while (customerChoice != 3);
-        }
-
     } while (roleChoice != 3);
-
-    cout << "\nApplication closed. Thank you!\n";
-
+    cout << "Application closed. Goodbye!\n";
     return 0;
 }
